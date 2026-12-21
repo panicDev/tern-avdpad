@@ -4,7 +4,7 @@
 [build]
 # Build output must land outside the plugin directory: Tern watches a linked plugin directory recursively,
 # and any file change reloads all plugins.
-target-dir = "/tmp/avdpad-cargo-target"
+target-dir = "/tmp/tern-avdpad-cargo-target"
 
 # Clippy rules against panics and runaway memory. They only apply under clippy; a plain rustc build
 # ignores clippy:: tool lints. Test code exemptions are in clippy.toml.

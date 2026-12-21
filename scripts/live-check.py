@@ -106,7 +106,7 @@ def read_frame(sock, buf):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bridge", default=os.path.join(
-        os.environ.get("CARGO_TARGET_DIR", "/tmp/avdpad-cargo-target"), "release", "avdpad-bridge"))
+        os.environ.get("CARGO_TARGET_DIR", "/tmp/tern-avdpad-cargo-target"), "release", "tern-avdpad-bridge"))
     ap.add_argument("--avd")
     ap.add_argument("--frames", type=int, default=1)
     ap.add_argument("--timeout", type=float, default=40.0)

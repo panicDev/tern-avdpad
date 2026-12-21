@@ -1,0 +1,93 @@
+name: Bug report
+description: Something crashed, rendered wrong, or failed to start.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste API tokens, bridge tokens, credentials, or private absolute paths. Redact them before attaching logs or screenshots.
+        A security problem belongs in a private advisory, not here.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: One or two sentences. What did you see, and what did you expect instead?
+      placeholder: The screen stays blank after the emulator finishes booting.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where
+      multiple: true
+      options:
+        - Installing or updating the plugin
+        - Console Devices tab
+        - Console System images tab
+        - Console Setup tab
+        - Console Apps tab (apksim)
+        - Device screen or input
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open tern-avdpad: Open Console
+        2. Start Pixel_8_API_35
+        3. Press enter to open the screen
+      validations:
+        required: true
+
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: Output of `tern plugin list` or the `version` in `plugin.toml`.
+      placeholder: 0.2.0
+    validations:
+      required: true
+
+  - type: input
+    id: tern-version
+    attributes:
+      label: Tern version
+      description: Output of `tern --version`.
+      placeholder: 1.0.1
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: OS and Android SDK
+      placeholder: macOS 15.2, Android SDK 35, emulator 35.1.4
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Bridge, emulator, or Tern logs with tokens and personal paths redacted.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirms
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed every token, credential, and private path from this report.
+          required: true
+        - label: I checked the README for the documented behavior of this surface.
+          required: true
+        - label: I searched the existing issues for the same symptom.
+          required: true

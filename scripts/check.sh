@@ -1,5 +1,5 @@
 #!/bin/sh
-# AVD Pad unified checks. Each check is enabled by the files actually present in the repository, and any
+# tern-avdpad unified checks. Each check is enabled by the files actually present in the repository, and any
 # failure gives a non-zero exit code.
 #   Luau : luau-lsp strict type check + lint (with tern.d.luau and .luaurc); runs tests when tests/run.py exists
 #   Rust : for each Cargo.toml runs fmt --check, clippy (-D warnings, lints in .cargo/config.toml), test
@@ -31,8 +31,9 @@ if [ -n "$(find . \( $prune \) -prune -o -name '*.luau' ! -name 'tern.d.luau' -p
 	rm -rf "$tmp"
 
 	step "luau-lsp analyze"
+	# Tern 1.0.1's generated definitions use `declare extern type ... with`; the new solver rejects them.
 	find . \( $prune \) -prune -o -name '*.luau' ! -name 'tern.d.luau' -print0 |
-		xargs -0 luau-lsp analyze --platform=standard --definitions=@tern=tern.d.luau || fail=1
+		xargs -0 luau-lsp analyze --platform=standard --flag:LuauSolverV2=false --definitions=@tern=tern.d.luau || fail=1
 fi
 
 if [ -f tests/run.py ]; then
@@ -47,7 +48,7 @@ fi
 # The mirror carries .cargo/config.toml and clippy.toml so the lint rules stay the same; cargo looks up
 # config from the cwd, so every command runs inside the mirror directory.
 manifests=$(find . \( $prune \) -prune -o -name Cargo.toml -print)
-mirror=/tmp/avdpad-cargo-target
+mirror=/tmp/tern-avdpad-cargo-target
 if [ -n "$manifests" ]; then
 	need cargo "install rustup"
 	need rsync "included with macOS"

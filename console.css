@@ -2,6 +2,6 @@
    it: the rows bleed 7px out on each side (room for the selection plate) and a hidden probe
    measures every column at its natural width. Inside a scrolling box, such as a split pane,
    either one adds a sideways scrollbar. Clip sideways only; rows still scroll up and down. */
-.sf-main[data-surface="plugin.avdpad.console"] .sf-table {
+.sf-main[data-surface="plugin.tern-avdpad.console"] .sf-table {
 	overflow-x: clip;
 }

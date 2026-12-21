@@ -724,7 +724,8 @@ local function apksim_card(state: State): Node
 		},
 	}
 	if st.port then
-		table.insert(items, { "Address", { span("127.0.0.1:" .. tostring(st.port), "muted") } })
+		local address: { Spans } = { "Address", span("127.0.0.1:" .. tostring(st.port), "muted") }
+		table.insert(items, address)
 	end
 	local children: { Node } = { ui.kv(items), N("row", { key = "ctl", gap = "sm", align = "center", wrap = true }, ends) }
 	if st.error then
@@ -839,7 +840,7 @@ local function bridge_row(): SetupRow
 	end
 	return {
 		id = "bridge",
-		label = "Screen component avdpad-bridge",
+		label = "Screen component tern-avdpad-bridge",
 		ok = status ~= "error",
 		detail = detail,
 		action = if status == "error" or (status == "off" and bridge.binary() == nil) then "bridge" else nil,

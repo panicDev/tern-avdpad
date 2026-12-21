@@ -606,7 +606,7 @@ function F.new(opts: { [string]: any }?)
 			end,
 		},
 		runtime = { os = "macos", jit = false },
-		plugin = { id = "avdpad", name = "AVD Pad", dir = "/plugin", data = "/data" },
+		plugin = { id = "tern-avdpad", name = "tern-avdpad", dir = "/plugin", data = "/data" },
 		pane = {
 			list = function()
 				local out = {}

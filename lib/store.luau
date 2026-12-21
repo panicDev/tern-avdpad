@@ -777,7 +777,7 @@ function M.message(ev: HostMessage)
 		end
 	else
 		-- A window half of another version of this plugin.
-		ev:reply(failure("Emulator plugin versions differ", "Update the avdpad plugin on this machine and the remote host to the same version"))
+		ev:reply(failure("Emulator plugin versions differ", "Update the tern-avdpad plugin on this machine and the remote host to the same version"))
 		return
 	end
 	S.hold_until = tern.now() + HOLD_MS
@@ -1038,7 +1038,9 @@ function M.apksim_open(cx: BlockCx?, id: string?)
 	local target = cx or S.last_cx
 	local url = apksim.url(id)
 	if url then
-		target:open(url)
+		if target then
+			target:open(url)
+		end
 		return
 	end
 	if apksim.status().status == "error" then

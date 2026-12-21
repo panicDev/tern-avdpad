@@ -1,7 +1,7 @@
 #!/bin/sh
-# Builds avdpad-bridge (the emulator screen bridge service) and installs it into the plugin data directory:
-#   <data>/bin/avdpad-bridge           the executable the plugin runs
-#   <data>/bin/avdpad-bridge.version   the version of the crate it was built from
+# Builds tern-avdpad-bridge (the emulator screen bridge service) and installs it into the plugin data directory:
+#   <data>/bin/tern-avdpad-bridge           the executable the plugin runs
+#   <data>/bin/tern-avdpad-bridge.version   the version of the crate it was built from
 #
 # Usage: scripts/build.sh [DATA_DIR]
 # DATA_DIR defaults to $TERN_PLUGIN_DATA (set when the plugin runs this script itself), otherwise to Tern's
@@ -11,8 +11,8 @@
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-id=avdpad
-bin=avdpad-bridge
+id=tern-avdpad
+bin=tern-avdpad-bridge
 
 data=${1:-${TERN_PLUGIN_DATA:-}}
 if [ -z "$data" ]; then

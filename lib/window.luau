@@ -1,6 +1,6 @@
 --!strict
 -- The window half (window.luau registers it): the palette commands, and the link route that
--- shows a device's screen page (served by avdpad-bridge on the host's 127.0.0.1) in a browser block
+-- shows a device's screen page (served by tern-avdpad-bridge on the host's 127.0.0.1) in a browser block
 -- docked beside the pane instead of the system browser. A browser block in a pane of a remote
 -- session loads the remote machine's localhost, so the page works when the host is another
 -- machine too; a system browser would load this machine's.
@@ -13,7 +13,7 @@
 
 local M = {}
 
-local KIND = "avdpad.console"
+local KIND = "tern-avdpad.console"
 -- How long to wait for the host's listing, and for a device to boot.
 local LIST_WAIT_MS = 30 * 1000
 local BOOT_WAIT_MS = 5 * 60 * 1000
@@ -44,7 +44,7 @@ local function open_console(cx: WindowCx)
 		end
 	end
 	if cx:new_block(KIND, {}, "beside") == nil then
-		cx:toast("error", "Emulator not ready", "The host has not loaded the avdpad plugin")
+		cx:toast("error", "Emulator not ready", "The host has not loaded the tern-avdpad plugin")
 	end
 end
 
@@ -130,7 +130,7 @@ local function open_app_screen(cx: WindowCx)
 			return
 		end
 		if type(snap) ~= "table" then
-			cx2:toast("error", "Emulator not ready", err or "The host has not loaded the avdpad plugin")
+			cx2:toast("error", "Emulator not ready", err or "The host has not loaded the tern-avdpad plugin")
 			return
 		end
 		local apps: { any } = if type(snap.apps) == "table" then snap.apps else {}
@@ -257,7 +257,7 @@ local function open_screen(cx: WindowCx)
 			return
 		end
 		if type(snap) ~= "table" or type(snap.devices) ~= "table" then
-			cx2:toast("error", "Emulator not ready", err or "The host has not loaded the avdpad plugin")
+			cx2:toast("error", "Emulator not ready", err or "The host has not loaded the tern-avdpad plugin")
 			return
 		end
 		choose(cx2, snap :: Live)
@@ -277,21 +277,21 @@ end
 function M.register()
 	tern.command({
 		id = "screen",
-		title = "AVD Pad: Open Device Screen",
+		title = "tern-avdpad: Open Device Screen",
 		icon = "vibrate",
 		run = open_screen,
 	})
 
 	tern.command({
 		id = "open",
-		title = "AVD Pad: Open Console",
+		title = "tern-avdpad: Open Console",
 		icon = "vibrate",
 		run = open_console,
 	})
 
 	tern.command({
 		id = "apksim",
-		title = "AVD Pad: Open App Screen (apksim)",
+		title = "tern-avdpad: Open App Screen (apksim)",
 		icon = "box",
 		run = open_app_screen,
 	})

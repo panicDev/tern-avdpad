@@ -53,7 +53,7 @@ local function setup(serve: boolean): World
 		"tag.id=google_apis_playstore",
 		"",
 	}, "\n")
-	env.files["/data/bin/avdpad-bridge"] = "#!"
+	env.files["/data/bin/tern-avdpad-bridge"] = "#!"
 	env.process = function(argv: { string }, _o: any): any
 		if argv[1] == ADB and table.find(argv, "sys.boot_completed") then
 			return { status = 0, stdout = if w.booted then "1\n" else "\n", stderr = "", timed_out = false }
@@ -133,7 +133,7 @@ do
 	-- The next polls see it running and start the bridge; once ready, it attaches the device.
 	boot(w)
 	local child = env.spawns[#env.spawns]
-	assert(child and child.argv[1] == "/data/bin/avdpad-bridge", "bridge spawned without a console")
+	assert(child and child.argv[1] == "/data/bin/tern-avdpad-bridge", "bridge spawned without a console")
 	local adb_at = table.find(child.argv, "--adb")
 	assert(adb_at and child.argv[adb_at + 1] == ADB, "bridge gets adb for the paste channel")
 	eq(#w.win.browser_ops, 0, "nothing opened before the page is served")

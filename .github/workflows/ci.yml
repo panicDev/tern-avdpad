@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            /tmp/tern-avdpad-cargo-target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('native/Cargo.lock', '.cargo/config.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+      - name: Install Tern and Luau tools
+        run: |
+          set -euo pipefail
+          tool_root="$RUNNER_TEMP/tools"
+          mkdir -p "$tool_root/tern/install" "$tool_root/tern/bin" "$tool_root/luau" "$tool_root/luau-lsp"
+
+          export TERN_INSTALL_DIR="$tool_root/tern/install"
+          export TERN_BIN_DIR="$tool_root/tern/bin"
+          curl -fsSL https://stencil.so/tern.sh | sh -s -- --version 1.0.1
+
+          curl -fsSL -o "$tool_root/luau.zip" \
+            https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+          echo "5078ded062b0fbc9a9250974b4bcaa6cd10886c24ca4cefa75ef6ab6bd4af1e9  $tool_root/luau.zip" | sha256sum -c -
+          unzip -q "$tool_root/luau.zip" -d "$tool_root/luau"
+
+          curl -fsSL -o "$tool_root/luau-lsp.zip" \
+            https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.71.0/luau-lsp-linux-x86_64.zip
+          echo "8da6ed202c577bca5907ba40d43eb8f50c8807f427a866622c8831fdc11418c2  $tool_root/luau-lsp.zip" | sha256sum -c -
+          unzip -q "$tool_root/luau-lsp.zip" -d "$tool_root/luau-lsp"
+
+          find "$tool_root/luau" "$tool_root/luau-lsp" -type f -exec chmod +x {} +
+          printf '%s\n' "$tool_root/tern/bin" "$tool_root/luau" "$tool_root/luau-lsp" >> "$GITHUB_PATH"
+      - name: Check
+        run: sh scripts/check.sh

@@ -1,4 +1,4 @@
-//! Command line: `avdpad-bridge serve --port <port> --token <token> [--adb <path>]`.
+//! Command line: `tern-avdpad-bridge serve --port <port> --token <token> [--adb <path>]`.
 
 use std::path::PathBuf;
 
@@ -18,7 +18,7 @@ pub enum Command {
 }
 
 const USAGE: &str =
-    "usage: avdpad-bridge serve --port <port, 0 for any> --token <token> [--adb <path>]";
+    "usage: tern-avdpad-bridge serve --port <port, 0 for any> --token <token> [--adb <path>]";
 
 fn valid_token(t: &str) -> bool {
     !t.is_empty()

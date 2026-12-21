@@ -1,14 +1,17 @@
-# AVD Pad
+# tern-avdpad
+
+[![CI](https://github.com/panicDev/tern-avdpad/actions/workflows/ci.yml/badge.svg)](https://github.com/panicDev/tern-avdpad/actions/workflows/ci.yml)
 
 A Tern plugin that manages Android virtual devices (AVDs) on the local machine and streams the device screen into Tern so you can touch it directly.
 
-An "Emulators" panel discovers the Android SDK, lists and creates AVDs, starts, stops, wipes and deletes devices, and downloads system images. The screen is captured by `avdpad-bridge`, which takes frames from the emulator's gRPC interface, encodes them as JPEG, and serves a local page shown in a Tern browser block. Clicks and keyboard input are sent back to the emulator along the same path.
+An "Emulators" panel discovers the Android SDK, lists and creates AVDs, starts, stops, wipes and deletes devices, and downloads system images. The screen is captured by `tern-avdpad-bridge`, which takes frames from the emulator's gRPC interface, encodes them as JPEG, and serves a local page shown in a Tern browser block. Clicks and keyboard input are sent back to the emulator along the same path.
 
 ## Requirements
 
 | Component | Purpose | Notes |
 |---|---|---|
-| Tern | Host | Provides plugins, browser blocks and window routing |
+| Tern | Host | Provides plugins, browser blocks and window routing. Install it from [docs.stencil.so/tern](https://docs.stencil.so/tern/). Browser blocks need WPE WebKit 2.0 or WebKitGTK 4.1 on Linux |
+| macOS or Linux | Host OS | The screen bridge builds with `scripts/build.sh` and ships prebuilt lookup paths for macOS and Linux only. On Linux, glibc 2.28 or newer is required by Tern |
 | Android SDK | Prerequisite for everything | Needs `emulator`, `platform-tools` (adb) and `cmdline-tools` (avdmanager, sdkmanager) |
 | Java 17+ | avdmanager | Without Java you can only read devices and cannot create new ones. The panel's Setup page shows what is missing |
 | Rust toolchain | Builds the screen bridge | Built automatically with `scripts/build.sh` the first time a screen is shown, taking about 1 to 3 minutes. You can also build it beforehand |
@@ -18,17 +21,37 @@ The SDK location is searched in `ANDROID_HOME`, `ANDROID_SDK_ROOT`, Android Stud
 
 ## Install
 
+Install the plugin from GitHub with Tern's plugin installer:
+
 ```sh
-tern plugin link /path/to/avdpad     # development: use this directory in place
-tern plugin install /path/to/avdpad  # or copy it into the plugin directory
+tern plugin install github.com/panicDev/tern-avdpad
 ```
 
-The plugin id is `avdpad`. Once installed:
+The plugin id is `tern-avdpad`. Tern installs a copy of the default branch into its plugin directory. To update that copy:
 
-- `AVD Pad: Open Console` in the command palette opens the panel. `AVD Pad: Open Device Screen` lists the devices and opens the screen of one when no panel is open.
+```sh
+tern plugin install github.com/panicDev/tern-avdpad --force
+```
+
+To install a tagged release instead, clone the tag and install the checkout:
+
+```sh
+git clone --branch v0.2.0 --depth 1 https://github.com/panicDev/tern-avdpad.git
+tern plugin install ./tern-avdpad
+```
+
+For local development, link this checkout in place:
+
+```sh
+tern plugin link /path/to/tern-avdpad
+```
+
+A linked checkout reloads on file changes and updates with `git pull`. Once installed:
+
+- `tern-avdpad: Open Console` in the command palette opens the panel. `tern-avdpad: Open Device Screen` lists the devices and opens the screen of one when no panel is open.
 - In the panel, `enter` starts the selected device. Once a device is running, `enter` opens its screen beside it, `s` stops it, `tab` switches between Devices, System images and Setup, `n` creates a new device, `d` deletes, and `r` refreshes. The legend at the bottom of the panel is the full list of keys.
 
-The screen bridge starts the first time a device is running. Its binary, incremental build directory and each device's startup log live in Tern's plugin data directory (`$TERN_CONFIG_DIR/plugin-data/avdpad`, or `~/.local/state/tern/plugin-data/avdpad` on Linux and `~/Library/Application Support/Tern/plugin-data/avdpad` on macOS when the variable is not set), not in this repository. Tern reloads all plugins whenever it sees any file change in a plugin directory, so the Rust build has to land outside the plugin directory. That is why `.cargo/config.toml` points `target-dir` to `/tmp/avdpad-cargo-target`.
+The screen bridge starts the first time a device is running. Its binary, incremental build directory and each device's startup log live in Tern's plugin data directory (`$TERN_CONFIG_DIR/plugin-data/tern-avdpad`, or `~/.local/state/tern/plugin-data/tern-avdpad` on Linux and `~/Library/Application Support/Tern/plugin-data/tern-avdpad` on macOS when the variable is not set), not in this repository. Tern reloads all plugins whenever it sees any file change in a plugin directory, so the Rust build has to land outside the plugin directory. That is why `.cargo/config.toml` points `target-dir` to `/tmp/tern-avdpad-cargo-target`.
 
 ## Preferences
 
@@ -73,13 +96,17 @@ The window half never reads files or runs processes directly. It uses `cx.hosts:
 
 ```sh
 python3 tests/run.py                      # Luau tests (needs luau)
-luau-lsp analyze --platform=standard \
+luau-lsp analyze --platform=standard --flag:LuauSolverV2=false \
   --definitions=@tern=tern.d.luau host.luau window.luau lib/*.luau tests/*.luau
 tern plugin types .                        # regenerate ./tern.d.luau (Tern's type definitions)
 sh scripts/check.sh                       # all checks
 ```
 
-`tern.d.luau` is generated by the Tern version in use and is not committed.
+`tern.d.luau` is generated by the Tern version in use and is not committed. Tern 1.0.1's definitions use `declare extern type ... with`, which requires `--flag:LuauSolverV2=false` with current luau-lsp releases.
+
+## Releases
+
+Release notes live in [CHANGELOG.md](CHANGELOG.md). Each release is tagged `v<version>` with the matching version in `plugin.toml` and `native/Cargo.toml`. Release assets contain source only. The screen bridge builds locally on first use, so installs from `main` and tagged releases use the same binary path.
 
 ## License
 

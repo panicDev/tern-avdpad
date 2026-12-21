@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-AVD Pad is a Tern plugin (id `avdpad`, v0.2.0) that manages Android virtual devices and streams the device screen into Tern for touch and keyboard input. Two halves in Luau plus one Rust sidecar: the **host** half owns all state, files and processes; the **window** half only shows UI and asks the host over `cx.hosts:send`; `native/` builds `avdpad-bridge`, a gRPC → JPEG → WebSocket bridge.
+tern-avdpad is a Tern plugin (id `tern-avdpad`, v0.2.0) that manages Android virtual devices and streams the device screen into Tern for touch and keyboard input. Two halves in Luau plus one Rust sidecar: the **host** half owns all state, files and processes; the **window** half only shows UI and asks the host over `cx.hosts:send`; `native/` builds `tern-avdpad-bridge`, a gRPC → JPEG → WebSocket bridge.
 
 ## Project Overview
 
@@ -14,7 +14,7 @@ AVD Pad is a Tern plugin (id `avdpad`, v0.2.0) that manages Android virtual devi
 `lib/apksim.luau` owns a detached `apksim serve` (the release's launcher, else the pinned image under Docker or Podman). Its own tab in the console is **Apps**; the AVD tabs are unchanged. It is strictly additive: no setting, no mode switch.
 
 - Runtime order: `apksim` on PATH → `docker` → `podman`; none of the three means the Apps tab explains what is missing and offers no start.
-- Container launch: `docker run -d --name avdpad-apksim -v <token>:/token:ro -v <catalog>:/catalog.txt:ro -p 127.0.0.1::8080 ghcr.io/aglose/apksim:0.101.0 serve --port 8080 --bind 0.0.0.0 --token /token --apps /catalog.txt`; the host port comes from `docker port`. Binary launch: a `nohup … & echo $! > serve.pid` shell line with `--port 0 --bind 127.0.0.1`, and the port is read back from the `[serve] http://…:PORT/` line in the log.
+- Container launch: `docker run -d --name tern-avdpad-apksim -v <token>:/token:ro -v <catalog>:/catalog.txt:ro -p 127.0.0.1::8080 ghcr.io/aglose/apksim:0.101.0 serve --port 8080 --bind 0.0.0.0 --token /token --apps /catalog.txt`; the host port comes from `docker port`. Binary launch: a `nohup … & echo $! > serve.pid` shell line with `--port 0 --bind 127.0.0.1`, and the port is read back from the `[serve] http://…:PORT/` line in the log.
 - Ports are loopback-only and ephemeral; readiness is `/api/health` (no token), then `/api/status` with `Bearer <token>` for version, app ids and sessions.
 - **The pinned image tag is the protocol contract** (`lib/apksim.luau:43`): the page's endpoints and the `/api/status` shape are that release's. Bumping it means re-reading that upstream `docs/serve.md` and re-running the gate.
 - **Updating to a newer upstream release**: `scripts/apksim-update.py` lists the tags newer than the pin; `scripts/apksim-update.py bump <tag|latest> [--gate --apk PATH]` rewrites every literal that names it (`lib/apksim.luau:43`, the argv assertion and the `/api/status` fixtures in `tests/`, the launch line above) and optionally runs the gate. A bump is a deliberate change, never a routine dependency update — the evidence belongs in the commit that carries it:
@@ -34,7 +34,7 @@ AVD Pad is a Tern plugin (id `avdpad`, v0.2.0) that manages Android virtual devi
 ```mermaid
 flowchart LR
   subgraph host["host VM (host.luau)"]
-    UI["lib/ui.luau\nblock avdpad.console"]
+    UI["lib/ui.luau\nblock tern-avdpad.console"]
     ST["lib/store.luau\nmodel S + poll"]
     BR["lib/bridge.luau\nsidecar client"]
     AN["lib/android.luau\nsdk/adb/avdmanager\n(+ lib/util.luau)"]
@@ -48,7 +48,7 @@ flowchart LR
   AP -->|"docker run -d / nohup apksim serve\n(plugin data: token, catalog, log)"| APS[("apksim :port")]
   APS -->|"GET /?token=…&app=<id>"| PAGE
   AN -->|fs + tern.process| SDK[("SDK / AVD files\nemulator discovery ini")]
-  BR -->|"stdin: attach/detach/shot_dir\nstdout: ready/screen/screenshot/log"| RS["avdpad-bridge (Rust)"]
+  BR -->|"stdin: attach/detach/shot_dir\nstdout: ready/screen/screenshot/log"| RS["tern-avdpad-bridge (Rust)"]
   RS -->|gRPC streamScreenshot| EMU[("emulator :port")]
   RS -->|"GET /{token}/screen/{id}\nWS /{token}/ws/{id}"| PAGE["browser block page"]
   PAGE -->|"touch/key/scroll/button"| RS
@@ -60,9 +60,9 @@ Key invariants:
 
 - **`-grpc 0 -grpc-use-token` is mandatory** on every emulator launch (`lib/android.luau:1484`, `:1491`). Without both flags the emulator writes no discovery file, `store` cannot learn the port/token, and the screen stays blank.
 - **The window half never touches the filesystem or processes.** All host access goes through `cx.hosts:send`; unknown ops are answered with "Emulator plugin versions differ" (`lib/store.luau:745`).
-- **Nothing may be written inside the plugin directory.** Tern watches a linked plugin directory recursively and reloads *all* plugins on any change; that is why the cargo target lives in `/tmp/avdpad-cargo-target` (`.cargo/config.toml`) and `scripts/build.sh` builds a copy under the plugin-data dir.
+- **Nothing may be written inside the plugin directory.** Tern watches a linked plugin directory recursively and reloads *all* plugins on any change; that is why the cargo target lives in `/tmp/tern-avdpad-cargo-target` (`.cargo/config.toml`) and `scripts/build.sh` builds a copy under the plugin-data dir.
 - Emulators are launched detached and outlive a reload; `unload` stops only timers, jobs and the bridge (`lib/store.luau:603`).
-- **apksim is detached too** (`docker run -d --name avdpad-apksim`, or `nohup apksim serve`); a reload re-adopts it from the port kept in kv after a health probe (`lib/apksim.luau:331`). Its token, catalog and log live in Tern's plugin data dir, never in this tree.
+- **apksim is detached too** (`docker run -d --name tern-avdpad-apksim`, or `nohup apksim serve`); a reload re-adopts it from the port kept in kv after a health probe (`lib/apksim.luau:331`). Its token, catalog and log live in Tern's plugin data dir, never in this tree.
 - **The pinned image is the protocol contract** (`local IMAGE` in `lib/apksim.luau:43`): the page's endpoints and `/api/status` shape are that release's, so a new tag is a deliberate change, and `scripts/apksim-check.py` prints the constant it ran. `scripts/apksim-update.py` names the tags newer than the pin and moves every literal that carries it; it is the only place that rewrites them.
 - The apksim catalog is read once by the server at startup: adding or removing an APK restarts it, which is why the console says so (`lib/store.luau:988`).
 
@@ -86,7 +86,7 @@ Key invariants:
 | `native/proto/` | Vendored Android `emulator_controller.proto`, compiled by `protox` (no `protoc` needed) |
 | `tests/` | Luau suites plus `fake_tern.luau`, a 1087-line stand-in for the Tern runtime |
 | `scripts/` | `build.sh` (build+install bridge), `check.sh` (all checks), `live-check.py` (real-emulator gate), `apksim-check.py` (real-apksim gate), `apksim-update.py` (the pin: newer tags and the bump) |
-| `console.css` | The only plugin CSS: clips sideways overflow of `.sf-table` on the surface `plugin.avdpad.console` |
+| `console.css` | The only plugin CSS: clips sideways overflow of `.sf-table` on the surface `plugin.tern-avdpad.console` |
 
 ## Development Commands
 
@@ -95,16 +95,16 @@ python3 tests/run.py                       # all Luau tests
 python3 tests/run.py tests/test_ui.luau    # one suite
 sh scripts/check.sh                        # tern types + luau-lsp + Luau tests + cargo fmt/clippy/test
 sh scripts/build.sh [DATA_DIR]             # build & install the bridge (1-3 min)
-luau-lsp analyze --platform=standard --definitions=@tern=tern.d.luau host.luau window.luau lib/*.luau tests/*.luau
+luau-lsp analyze --platform=standard --flag:LuauSolverV2=false --definitions=@tern=tern.d.luau host.luau window.luau lib/*.luau tests/*.luau
 tern plugin types .                        # regenerate ./tern.d.luau (gitignored)
-tern plugin link /path/to/avdpad           # use this tree in place; `install` copies it
+tern plugin link /path/to/tern-avdpad         # use this tree in place; `install` copies it
 python3 scripts/live-check.py --avd Pixel_8_API_35   # needs a running emulator + built bridge
 python3 scripts/apksim-check.py --apk /tmp/app.apk   # needs Docker/Podman/apksim; exit 0 is a skip
 python3 scripts/apksim-update.py                     # the apksim pin, and the tags newer than it
 python3 scripts/apksim-update.py bump latest --gate --apk /tmp/app.apk   # move the pin, then the gate
 ```
 
-`check.sh` exits **2** for a missing tool (`tern`, `luau-lsp`, `luau`, `cargo`, `rsync`) and **1** for a failed check. It copies the crate into `/tmp/avdpad-cargo-target` before running cargo, because the local cargo fork ignores `target-dir` and would write `./target` inside the watched plugin directory.
+`check.sh` exits **2** for a missing tool (`tern`, `luau-lsp`, `luau`, `cargo`, `rsync`) and **1** for a failed check. It copies the crate into `/tmp/tern-avdpad-cargo-target` before running cargo, because the local cargo fork ignores `target-dir` and would write `./target` inside the watched plugin directory.
 
 ## Code Conventions & Common Patterns
 
@@ -139,7 +139,7 @@ python3 scripts/apksim-update.py bump latest --gate --apk /tmp/app.apk   # move 
 
 | File | Why it matters |
 |---|---|
-| `plugin.toml` | Plugin id/version, `host`/`window` entry points, `styles`, the `console` block (`kind avdpad.console`) |
+| `plugin.toml` | Plugin id/version, `host`/`window` entry points, `styles`, the `console` block (`kind tern-avdpad.console`) |
 | `host.luau`, `window.luau` | The two halves' registration; keep them thin |
 | `lib/store.luau:82` | The model `S` — add state here, never in a block |
 | `lib/store.luau:745` | `M.message` — the only host↔window entry |
@@ -170,7 +170,7 @@ python3 scripts/apksim-update.py bump latest --gate --apk /tmp/app.apk   # move 
 - `tern.d.luau` is generated by the installed Tern and gitignored; `check.sh` writes it only when the content actually changed, because any write in a linked plugin directory reloads every plugin.
 - Do not set `RUSTFLAGS` or `CARGO_TARGET_DIR` in scripts expecting the repo config to win — env overrides `.cargo/config.toml`.
 - Env vars the code honors: `TERN_PLUGIN_DATA`, `TERN_CONFIG_DIR`, `XDG_STATE_HOME`, `XDG_RUNTIME_DIR`, `CARGO_TARGET_DIR`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_AVD_HOME`, `ANDROID_USER_HOME`, `ANDROID_PREFS_ROOT`, `ANDROID_SDK_HOME`.
-- Bridge artifacts live in Tern's plugin data dir (`<data>/bin/avdpad-bridge` + `.version`, `<data>/src/native`, `<data>/target`, `<data>/logs/<avd>.log`), never in this repo.
+- Bridge artifacts live in Tern's plugin data dir (`<data>/bin/tern-avdpad-bridge` + `.version`, `<data>/src/native`, `<data>/target`, `<data>/logs/<avd>.log`), never in this repo.
 
 ## Testing & QA
 

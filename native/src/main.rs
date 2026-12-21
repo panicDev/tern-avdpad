@@ -1,6 +1,6 @@
-//! `avdpad-bridge`: streams Android emulator screens to a local web page.
+//! `tern-avdpad-bridge`: streams Android emulator screens to a local web page.
 //!
-//! Protocol (see the AVD Pad plugin): JSON lines on stdin/stdout, an HTTP page and a WebSocket under a
+//! Protocol (see the tern-avdpad plugin): JSON lines on stdin/stdout, an HTTP page and a WebSocket under a
 //! secret token on 127.0.0.1. The process exits when stdin closes.
 
 mod android;
@@ -28,7 +28,7 @@ use tokio::sync::mpsc;
 async fn main() -> ExitCode {
     match cli::parse(std::env::args().skip(1)) {
         Ok(Command::Version) => {
-            println!("avdpad-bridge {}", cli::VERSION);
+            println!("tern-avdpad-bridge {}", cli::VERSION);
             ExitCode::SUCCESS
         }
         Ok(Command::Serve(cfg)) => Box::pin(serve(cfg)).await,

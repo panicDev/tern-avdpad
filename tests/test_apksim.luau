@@ -59,7 +59,8 @@ local function setup(
 	fetcher: ((url: string) -> any)?
 ): (any, any)
 	local env = F.new({ env = { HOME = HOME, PATH = "/usr/bin:/bin" } })
-	for path, text in files or {} do
+	local entries: { [string]: string } = files or {}
+	for path, text in entries do
 		env.files[path] = text
 	end
 	if handler then
@@ -150,7 +151,7 @@ do
 	end)
 	assert(run, "docker run")
 	assert(has(run :: { string }, "-d"), "detached, so it outlives a reload")
-	eq(of(run :: { string }, "--name"), "avdpad-apksim", "a fixed name to stop it by")
+	eq(of(run :: { string }, "--name"), "tern-avdpad-apksim", "a fixed name to stop it by")
 	assert(has(run :: { string }, TOKEN_FILE .. ":/token:ro"), "token mounted read-only")
 	assert(has(run :: { string }, CONTAINER_CATALOG .. ":/catalog.txt:ro"), "catalog mounted read-only")
 	assert(has(run :: { string }, APK .. ":/apks/1/app-debug.apk:ro"), "apk mounted read-only")
@@ -184,7 +185,7 @@ do
 	a.stop()
 	env.drain()
 	assert(called(env, function(argv)
-		return argv[1] == DOCKER and argv[2] == "rm" and has(argv, "-f") and has(argv, "avdpad-apksim")
+		return argv[1] == DOCKER and argv[2] == "rm" and has(argv, "-f") and has(argv, "tern-avdpad-apksim")
 	end), "docker rm -f")
 	eq(a.status().status, "off", "off after stop")
 	eq(a.url(nil), nil, "no page after stop")

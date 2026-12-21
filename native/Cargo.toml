@@ -1,12 +1,12 @@
 [package]
-name = "avdpad-bridge"
+name = "tern-avdpad-bridge"
 version = "0.2.0"
 edition = "2021"
 publish = false
-description = "Streams Android emulator screens to a local web page for the AVD Pad Tern plugin"
+description = "Streams Android emulator screens to a local web page for the tern-avdpad Tern plugin"
 
 [[bin]]
-name = "avdpad-bridge"
+name = "tern-avdpad-bridge"
 path = "src/main.rs"
 
 [dependencies]

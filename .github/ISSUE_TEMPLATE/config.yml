@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/panicDev/tern-avdpad/security/advisories/new
+    about: Report privately. Do not open a public issue for a security problem.
+  - name: Question or usage help
+    url: https://github.com/panicDev/tern-avdpad/blob/main/README.md
+    about: The README documents installation, preferences, and the panel keys.
+  - name: Tern documentation
+    url: https://docs.stencil.so/tern/
+    about: Install Tern and learn how plugins, blocks, and the window half work.

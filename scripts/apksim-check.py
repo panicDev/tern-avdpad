@@ -34,7 +34,7 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULE = os.path.join(ROOT, "lib", "apksim.luau")
-CONTAINER = "avdpad-apksim-check"
+CONTAINER = "tern-avdpad-apksim-check"
 CONTAINER_PORT = 8080
 TOKEN = "apksimcheck0123456789abcdef0123456789abcdef"
 

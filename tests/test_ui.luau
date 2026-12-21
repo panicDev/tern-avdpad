@@ -60,7 +60,7 @@ local function setup(saved: any?): World
 		"",
 	}, "\n")
 	-- An installed screen bridge, so a running device gets one without building.
-	env.files["/data/bin/avdpad-bridge"] = "#!"
+	env.files["/data/bin/tern-avdpad-bridge"] = "#!"
 	env.process = function(argv: { string }, _o: any): any
 		if argv[1] == ADB and argv[6] == "sys.boot_completed" then
 			return ok(if w.booted then "1\n" else "\n")
@@ -239,7 +239,7 @@ do
 
 	-- The bridge started for the running device; once ready it is told to attach it.
 	local child = env.spawns[#env.spawns]
-	assert(child and child.argv[1] == "/data/bin/avdpad-bridge" and child.argv[2] == "serve", "bridge spawned")
+	assert(child and child.argv[1] == "/data/bin/tern-avdpad-bridge" and child.argv[2] == "serve", "bridge spawned")
 	local adb_at = table.find(child.argv, "--adb")
 	assert(adb_at and child.argv[adb_at + 1] == ADB, "bridge gets adb for Android paste")
 	child.out('{"ev":"ready","port":5000,"version":"0.2.0"}')
@@ -409,7 +409,8 @@ do
 	end
 	local store = require("../lib/store")
 	-- The runtime was probed at serve(), before this machine had Docker: probe again.
-	eq(require("../lib/apksim").detect(true).label, "Docker", "docker found")
+	local runtime = require("../lib/apksim").detect(true)
+	eq(runtime and runtime.label, "Docker", "docker found")
 	store.apksim_add(w.cx, apk)
 	store.apksim_add(w.cx, other)
 	store.apksim_start(w.cx)

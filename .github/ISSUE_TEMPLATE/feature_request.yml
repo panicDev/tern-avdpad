@@ -1,0 +1,57 @@
+name: Feature request
+description: A new surface, a new preference, or a behavior change.
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you unable to do today? Describe the task, not the implementation.
+      placeholder: I cannot tell which AVD is using a given system image without opening Android Studio.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: The smallest change that solves it. A new key, a new column, a new setting.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Which surface
+      options:
+        - Console Devices tab
+        - Console System images tab
+        - Console Setup tab
+        - Console Apps tab (apksim)
+        - Device screen or input
+        - Preferences
+        - Installation or updates
+        - Something new
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you tried
+      description: An existing key, a preference, Android Studio, `adb`, or a manual command.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirms
+    attributes:
+      label: Constraints
+      options:
+        - label: My request can be met without adding a runtime dependency.
+          required: false
+        - label: My request can be met without writing inside the plugin directory.
+          required: false
+        - label: I searched the existing issues and the README for this already.
+          required: true

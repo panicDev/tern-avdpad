@@ -1,12 +1,12 @@
 --!strict
--- The screen bridge (`native/`, Rust binary `avdpad-bridge`): finding or building the binary,
+-- The screen bridge (`native/`, Rust binary `tern-avdpad-bridge`): finding or building the binary,
 -- running it as one long-lived child, and keeping its set of attached devices in step with
 -- the devices that are running. The bridge serves each device's screen page on
 -- http://127.0.0.1:<port>/<token>/screen/<id>; `M.url` builds those addresses.
 --
 -- Binaries, in order of preference (same scheme as office preview's renderer):
---   1. `<data>/bin/avdpad-bridge` built by scripts/build.sh, when its `.version` is the expected one;
---   2. the package's prebuilt `bin/macos/avdpad-bridge` / `bin/linux/avdpad-bridge-<arch>` with
+--   1. `<data>/bin/tern-avdpad-bridge` built by scripts/build.sh, when its `.version` is the expected one;
+--   2. the package's prebuilt `bin/macos/tern-avdpad-bridge` / `bin/linux/tern-avdpad-bridge-<arch>` with
 --      `bin/VERSION`;
 --   3. none: build from `native/` (needs cargo).
 -- Port and token are kept in tern.kv, so a reload brings the bridge back on the same address
@@ -95,10 +95,10 @@ end
 function M.packaged(): string?
 	local rel: string? = nil
 	if tern.runtime.os == "macos" then
-		rel = "bin/macos/avdpad-bridge"
+		rel = "bin/macos/tern-avdpad-bridge"
 	elseif tern.runtime.os == "linux" then
 		local arch = linux_arch()
-		rel = if arch then "bin/linux/avdpad-bridge-" .. arch else nil
+		rel = if arch then "bin/linux/tern-avdpad-bridge-" .. arch else nil
 	end
 	if rel == nil then
 		return nil
@@ -115,7 +115,7 @@ function M.packaged(): string?
 end
 
 function M.installed(): string
-	return tern.plugin.data .. "/bin/avdpad-bridge"
+	return tern.plugin.data .. "/bin/tern-avdpad-bridge"
 end
 
 local function installed_ok(): boolean
@@ -287,11 +287,11 @@ local function on_line(line: string)
 		changed(ev)
 	elseif ev.ev == "log" and type(ev.msg) == "string" then
 		if ev.level == "error" then
-			tern.log.error("avdpad-bridge:", ev.msg)
+			tern.log.error("tern-avdpad-bridge:", ev.msg)
 		elseif ev.level == "warn" then
-			tern.log.warn("avdpad-bridge:", ev.msg)
+			tern.log.warn("tern-avdpad-bridge:", ev.msg)
 		else
-			tern.log.info("avdpad-bridge:", ev.msg)
+			tern.log.info("tern-avdpad-bridge:", ev.msg)
 		end
 	end
 end

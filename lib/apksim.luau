@@ -41,7 +41,7 @@ export type Status = {
 -- The pinned image: the plugin's contract is the protocol of this release, and a new tag is a
 -- deliberate change (see docs/serve.md upstream).
 local IMAGE = "ghcr.io/aglose/apksim:0.101.0"
-local CONTAINER = "avdpad-apksim"
+local CONTAINER = "tern-avdpad-apksim"
 local CONTAINER_PORT = 8080
 local START_TIMEOUT_MS = 60 * 1000
 local START_POLL_MS = 750
@@ -485,7 +485,7 @@ end
 
 -- Starts the server (detached) and waits until it serves. `done` gets an error when it cannot.
 function M.start(done: ((err: string?) -> ())?)
-	local finish = done or function(_err: string?) end
+	local finish: (err: string?) -> () = done or function(_err: string?) end
 	if S.status == "ready" then
 		finish(nil)
 		return

@@ -274,7 +274,7 @@
 
   function render() {
     const name = displayName();
-    document.title = name || 'AVD Pad';
+    document.title = name || 'tern-avdpad';
     pillName.textContent = name;
 
     let dot = 'connecting';
@@ -283,7 +283,7 @@
         dot = 'error';
         showOverlay(
           'error',
-          'Could not reach the AVD Pad service',
+          'Could not reach the tern-avdpad service',
           'Tern may have restarted or the bridge exited.\nClose and reopen this page, or press retry.',
           '',
           true,
