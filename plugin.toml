@@ -1,0 +1,14 @@
+schema = 1
+id = "avdpad"
+name = "AVD Pad"
+version = "0.2.0"
+description = "Android emulator console: finds Android Studio / the SDK, creates, starts, stops, wipes and deletes virtual devices, downloads system images, and streams the device screen into Tern with touch and keyboard input."
+icon = "vibrate"
+host = "host.luau"
+window = "window.luau"
+styles = ["console.css"]
+
+[[blocks]]
+id = "console"
+title = "Emulators"
+icon = "vibrate"

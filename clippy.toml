@@ -1,0 +1,10 @@
+# Tests may use unwrap/expect/panic/indexing; production code is constrained by the deny rules in .cargo/config.toml
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-dbg-in-tests = true
+
+# Thresholds (bytes) for large stack arrays and large futures; above these, put them on the heap or split them up
+array-size-threshold = 16384
+future-size-threshold = 16384

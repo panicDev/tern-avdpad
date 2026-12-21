@@ -1,0 +1,25 @@
+# Applies to every Rust crate under this directory (cargo looks for this file upward from the cwd).
+# The RUSTFLAGS / CARGO_TARGET_DIR environment variables override this, so do not set them in scripts.
+
+[build]
+# Build output must land outside the plugin directory: Tern watches a linked plugin directory recursively,
+# and any file change reloads all plugins.
+target-dir = "/tmp/avdpad-cargo-target"
+
+# Clippy rules against panics and runaway memory. They only apply under clippy; a plain rustc build
+# ignores clippy:: tool lints. Test code exemptions are in clippy.toml.
+rustflags = [
+  "-Dclippy::unwrap_used",
+  "-Dclippy::expect_used",
+  "-Dclippy::panic",
+  "-Dclippy::todo",
+  "-Dclippy::unimplemented",
+  "-Dclippy::indexing_slicing",
+  "-Dclippy::string_slice",
+  "-Dclippy::get_unwrap",
+  "-Dclippy::mem_forget",
+  "-Dclippy::large_stack_arrays",
+  "-Dclippy::large_futures",
+  "-Dclippy::exit",
+  "-Dclippy::dbg_macro",
+]
