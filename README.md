@@ -21,10 +21,22 @@ The SDK location is searched in `ANDROID_HOME`, `ANDROID_SDK_ROOT`, Android Stud
 
 ## Install
 
-Install the plugin from GitHub with Tern's plugin installer:
+Install Tern first if it is not already on your machine. The official installer verifies Tern's signed release manifest:
+
+```sh
+curl -fsSL https://stencil.so/tern.sh | sh
+```
+
+Then install the plugin from GitHub with Tern's plugin installer:
 
 ```sh
 tern plugin install github.com/panicDev/tern-avdpad
+```
+
+The repository is private while it carries the proprietary license. Git needs access through SSH or a credential helper. You can also pass the SSH URL directly:
+
+```sh
+tern plugin install git@github.com:panicDev/tern-avdpad.git
 ```
 
 The plugin id is `tern-avdpad`. Tern installs a copy of the default branch into its plugin directory. To update that copy:
