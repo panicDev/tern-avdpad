@@ -99,11 +99,15 @@ def launch(rt, image, workdir, apk):
                 "--idle", "900", "--apps", catalog]
         proc = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT)
         return {"kind": "binary", "proc": proc, "log": log, "argv": argv}
+    # Mount under the APK's own name (characters a -v spec survives): the server lists apps by
+    # their file name, so the check below can compare against it for any --apk argument.
+    served = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(apk))
+    mount = "/apks/1/" + served
     with open(catalog, "w", encoding="utf-8") as fh:
-        fh.write("/apks/1/testapp.apk\n")
+        fh.write(mount + "\n")
     argv = [path, "run", "-d", "--name", CONTAINER,
             "-v", token_file + ":/token:ro", "-v", catalog + ":/catalog.txt:ro",
-            "-v", apk + ":/apks/1/testapp.apk:ro",
+            "-v", apk + ":" + mount + ":ro",
             "-p", "127.0.0.1::%d" % CONTAINER_PORT, image, "serve",
             "--port", str(CONTAINER_PORT), "--bind", "0.0.0.0", "--token", "/token",
             "--idle", "900", "--apps", "/catalog.txt"]

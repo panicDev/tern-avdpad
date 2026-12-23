@@ -40,7 +40,7 @@ export type Status = {
 
 -- The pinned image: the plugin's contract is the protocol of this release, and a new tag is a
 -- deliberate change (see docs/serve.md upstream).
-local IMAGE = "ghcr.io/aglose/apksim:0.101.0"
+local IMAGE = "ghcr.io/aglose/apksim:0.104.0"
 local CONTAINER = "tern-avdpad-apksim"
 local CONTAINER_PORT = 8080
 local START_TIMEOUT_MS = 60 * 1000

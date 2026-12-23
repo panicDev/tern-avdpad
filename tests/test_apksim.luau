@@ -29,7 +29,7 @@ local APK = HOME .. "/app/build/outputs/apk/debug/app-debug.apk"
 
 -- What /api/status answers for the pin: sessions as a list, apps with the ids only the server knows.
 local STATUS_JSON = table.concat({
-	'{"apksim":"0.101.0","max":4,"idleLimitS":900,"maxUploadMb":300,"uptimeS":36,',
+	'{"apksim":"0.104.0","max":4,"idleLimitS":900,"maxUploadMb":300,"uptimeS":36,',
 	'"warmLaunches":false,"share":false,"rejoinS":15,',
 	'"apps":[{"id":"cae61f8f7fa","name":"app-debug.apk","cache":"none"}],',
 	'"sessions":[{"id":"s1"}]}',
@@ -157,7 +157,7 @@ do
 	assert(has(run :: { string }, APK .. ":/apks/1/app-debug.apk:ro"), "apk mounted read-only")
 	eq(env.files[CONTAINER_CATALOG], "/apks/1/app-debug.apk\n", "catalog lists the container's apk path")
 	eq(of(run :: { string }, "-p"), "127.0.0.1::8080", "loopback, an ephemeral host port")
-	assert(has(run :: { string }, "ghcr.io/aglose/apksim:0.101.0"), "the pinned image")
+	assert(has(run :: { string }, "ghcr.io/aglose/apksim:0.104.0"), "the pinned image")
 	eq(of(run :: { string }, "--token"), "/token", "the container's own mount path")
 	eq(of(run :: { string }, "--apps"), "/catalog.txt", "the container's catalog path")
 	assert(has(run :: { string }, "--bind") and of(run :: { string }, "--bind") == "0.0.0.0", "inside the container")
@@ -167,7 +167,7 @@ do
 	local st = a.status()
 	eq(st.status, "ready", "health answered")
 	eq(st.port, 49153, "host port from docker port")
-	eq(st.version, "0.101.0", "version read from /api/status")
+	eq(st.version, "0.104.0", "version read from /api/status")
 	eq(st.sessions, 1, "one session")
 	eq(#st.apps, 1, "the catalog's app")
 	eq(st.apps[1].name, "app-debug.apk", "named by its file")

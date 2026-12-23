@@ -395,7 +395,7 @@ do
 		return {
 			status = 200,
 			headers = {},
-			body = '{"apksim":"0.101.0","apps":[{"id":"cae61f8f7fa","name":"one.apk"}],"sessions":[]}',
+			body = '{"apksim":"0.104.0","apps":[{"id":"cae61f8f7fa","name":"one.apk"}],"sessions":[]}',
 			timed_out = false,
 		}
 	end
@@ -427,7 +427,7 @@ do
 	eq(rows[2].cells.act[1].t, "Starts with the server", "the unserved one waits for the server")
 
 	-- The engine card: running, with its own page and a stop.
-	assert(string.find(kv_text(v.main), "0.101.0", 1, true), "version shown")
+	assert(string.find(kv_text(v.main), "0.104.0", 1, true), "version shown")
 	assert(find(v.main, function(x)
 		return x.k == "button" and x.p.actions and x.p.actions.click == "apksim:stop"
 	end), "stop offered while running")
