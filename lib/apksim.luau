@@ -47,6 +47,8 @@ local START_TIMEOUT_MS = 60 * 1000
 local START_POLL_MS = 750
 local FETCH_TIMEOUT_MS = 1500
 local TOKEN_MIN = 16
+-- Maestro flows can drive an app for minutes; one run gets this long.
+local FLOW_TIMEOUT_MS = 15 * 60 * 1000
 
 local S = {
 	status = "off" :: "off" | "starting" | "ready" | "error",
@@ -65,6 +67,8 @@ local S = {
 	-- Called after anything here changed.
 	notify = nil :: (() -> ())?,
 	adopted = false,
+	-- The Maestro flow that is running right now, if any: one engine-wide run at a time.
+	flow = nil :: { app: string, flow: string }?,
 }
 
 local function changed()
@@ -596,6 +600,70 @@ function M.stop(done: (() -> ())?)
 	util.run({ "/bin/kill", "-TERM", tostring(pid) }, nil, function(_r)
 		util.remove(pid_path())
 		finish()
+	end)
+end
+
+-- ---------------------------------------------------------------- maestro flows
+
+-- Flows live in the plugin data dir: one .yaml per flow, run against a catalog app by
+-- `apksim maestro APP FLOW` (upstream 0.104). Binary runtime only: the stock container
+-- image has neither adb, a Maestro CLI nor grpcio.
+function M.flows_dir(): string
+	return M.dir() .. "/flows"
+end
+
+function M.flows(): { string }
+	local out: { string } = {}
+	for _, name in util.list(M.flows_dir()) do
+		if util.ends(string.lower(name), ".yaml") then
+			table.insert(out, M.flows_dir() .. "/" .. name)
+		end
+	end
+	table.sort(out)
+	return out
+end
+
+function M.flow_run(): { app: string, flow: string }?
+	return S.flow
+end
+
+-- Runs one flow and answers once, when it has finished.
+function M.flow(app_path: string, flow_path: string, done: ((err: string?) -> ())?)
+	local finish: (string?) -> () = done or function() end
+	if S.flow then
+		finish("A flow is already running")
+		return
+	end
+	local rt = M.detect()
+	if rt == nil then
+		finish("Maestro flows need the apksim binary on PATH; no runtime was found")
+		return
+	end
+	if rt.kind ~= "binary" then
+		finish("Maestro flows need the apksim binary; the " .. rt.label .. " container has neither adb nor a Maestro CLI")
+		return
+	end
+	local missing: { string } = {}
+	for _, name in { "maestro", "adb" } do
+		if util.which(name) == nil then
+			table.insert(missing, name)
+		end
+	end
+	if #missing > 0 then
+		finish("`apksim maestro` needs " .. table.concat(missing, " and ") .. " on PATH")
+		return
+	end
+	S.flow = { app = app_path, flow = flow_path }
+	changed()
+	-- A flow may reference files relative to itself (screenshots, configs), so run where it lives.
+	util.run({ rt.bin, "maestro", app_path, flow_path }, { cwd = util.dirname(flow_path), timeout_ms = FLOW_TIMEOUT_MS }, function(r)
+		S.flow = nil
+		changed()
+		if r.status ~= 0 then
+			finish(util.failure(r, "the flow on " .. util.basename(app_path)))
+		else
+			finish(nil)
+		end
 	end)
 end
 

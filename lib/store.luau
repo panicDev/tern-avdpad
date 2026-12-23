@@ -1055,6 +1055,35 @@ function M.apksim_open(cx: BlockCx?, id: string?)
 	end)
 end
 
+-- Runs a Maestro flow (.yaml in the plugin data dir) against a catalog app: the engine
+-- spawns its own instance for it, the serve page is not involved.
+function M.apksim_flow(cx: BlockCx?, app_path: string, flow_path: string)
+	S.last_cx = cx or S.last_cx
+	M.toast(cx, "info", "Running " .. util.basename(flow_path), "Maestro drives the app; this can take a few minutes")
+	apksim.flow(app_path, flow_path, function(err: string?)
+		if err then
+			M.toast(cx, "error", "Flow failed", err)
+		else
+			M.toast(cx, "success", "Flow finished", util.basename(flow_path) .. " passed on " .. util.basename(app_path))
+		end
+		M.changed()
+		schedule()
+	end)
+	M.changed()
+end
+
+function M.apksim_flows(): { string }
+	return apksim.flows()
+end
+
+function M.apksim_flows_dir(): string
+	return apksim.flows_dir()
+end
+
+function M.apksim_flow_run(): { app: string, flow: string }?
+	return apksim.flow_run()
+end
+
 -- Factory reset: removes user data. Off only.
 function M.wipe(cx: BlockCx?, id: string)
 	local d = M.device(id)

@@ -26,6 +26,7 @@ tern-avdpad is a Tern plugin (id `tern-avdpad`, v0.2.0) that manages Android vir
 - The catalog is read once at startup, so adding or removing an APK restarts a running server; with the server off, the change waits for the next start.
 - The server is detached like an emulator and survives a reload: `apksim.adopt()` re-finds it from the `port` kept in kv after one health probe, so a reload never starts a second one.
 - Apps are matched to the server's ids **by file name** (`attach_ids`): a row whose app the server has not listed is muted and cannot be opened.
+- Maestro flows (`<data>/apksim/flows/*.yaml`) run against a catalog app by `apksim maestro APP FLOW` (upstream 0.104), binary runtime only — the stock container image has neither adb, a Maestro CLI nor grpcio. One flow at a time; each row's menu lists them as Run actions (`lib/apksim.luau` `M.flow`, `lib/ui.luau` `app_rows`).
 
 **This tree is proprietary and all rights reserved (see `LICENSE`).** No inbound grant makes it redistributable, so never treat it as freely reusable code, and never copy it into another project.
 

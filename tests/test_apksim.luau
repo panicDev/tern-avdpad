@@ -378,4 +378,89 @@ do
 	eq(a.log(), "line 5\nline 6\nline 7\nline 8\nline 9\nline 10", "the last six lines of a long one")
 end
 
+-- ---------------------------------------------------------------- maestro flows
+
+do -- what counts as a flow, and what runs it
+	local env, a = setup({
+		[DIR .. "/flows/b.yaml"] = "flow",
+		[DIR .. "/flows/a.yaml"] = "flow",
+		[DIR .. "/flows/note.txt"] = "no",
+	})
+	local flows = a.flows()
+	eq(#flows, 2, "only .yaml files are flows")
+	eq(flows[1], DIR .. "/flows/a.yaml", "sorted by name")
+
+	local err: string? = "unset"
+	a.flow("/apps/app.apk", DIR .. "/flows/f.yaml", function(e: string?)
+		err = e
+	end)
+	assert(
+		err and string.find(err, "no runtime was found", 1, true),
+		"without a binary the flow refuses: " .. tostring(err)
+	)
+	eq(#env.calls, 0, "nothing was run")
+
+	-- The binary is there, the tools it shells out to are not.
+	env.files[APKSIM] = "#!"
+	a.detect(true)
+	err = "unset"
+	a.flow("/apps/app.apk", DIR .. "/flows/f.yaml", function(e: string?)
+		err = e
+	end)
+	assert(
+		err and string.find(err, "maestro and adb on PATH", 1, true),
+		"missing tools are named: " .. tostring(err)
+	)
+
+	-- Everything present: one run, the upstream argv, where the flow lives.
+	env.files["/usr/bin/maestro"] = "#!"
+	env.files["/usr/bin/adb"] = "#!"
+	a.flow("/apps/app.apk", DIR .. "/flows/f.yaml", function(_e: string?) end)
+	local run = called(env, function(argv)
+		return argv[2] == "maestro"
+	end)
+	assert(run, "apksim maestro ran")
+	eq((run :: { string })[3], "/apps/app.apk", "the app's APK")
+	eq((run :: { string })[4], DIR .. "/flows/f.yaml", "the flow file")
+
+	-- A second call while one runs is refused.
+	err = "unset"
+	a.flow("/apps/app.apk", DIR .. "/flows/f.yaml", function(e: string?)
+		err = e
+	end)
+	assert(
+		err and string.find(err, "already running", 1, true),
+		"one flow at a time: " .. tostring(err)
+	)
+	env.drain()
+	eq(a.flow_run(), nil, "the first run finished")
+
+	-- The run answers once, with the failure's tail when it fails.
+	env.process = function(): any
+		return { status = 1, stdout = "", stderr = "no devices found", timed_out = false }
+	end
+	err = "unset"
+	a.flow("/apps/app.apk", DIR .. "/flows/f.yaml", function(e: string?)
+		err = e
+	end)
+	assert(a.flow_run() ~= nil, "the run is remembered while it is out")
+	env.drain()
+	assert(
+		err and string.find(err, "no devices found", 1, true),
+		"the failure's tail comes back: " .. tostring(err)
+	)
+	eq(a.flow_run(), nil, "the run is forgotten when it ends")
+
+	-- And a passing run answers with no error.
+	env.process = function(): any
+		return { status = 0, stdout = "", stderr = "", timed_out = false }
+	end
+	err = "unset"
+	a.flow("/apps/app.apk", DIR .. "/flows/f.yaml", function(e: string?)
+		err = e
+	end)
+	env.drain()
+	eq(err, nil, "a passing flow")
+end
+
 print("test_apksim ok")

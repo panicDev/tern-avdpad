@@ -498,4 +498,53 @@ do
 	eq((again.st :: any).filter, nil, "no platform filter in the state")
 end
 
+-- Flows show up as row menu entries and run through `apksim maestro`.
+do
+	local w = setup()
+	local env = w.env
+	local apk = HOME .. "/one.apk"
+	env.files[apk] = "PK"
+	env.files["/opt/homebrew/bin/apksim"] = "#!"
+	env.files["/usr/bin/maestro"] = "#!"
+	env.files["/usr/bin/adb"] = "#!"
+	require("../lib/apksim").detect(true)
+	local store = require("../lib/store")
+	store.apksim_add(w.cx, apk)
+	key(w, "tab")
+	key(w, "tab")
+	eq(w.st.view, "apps", "on apps")
+	local rows = kind(view(w).main, "table").p.rows
+	eq(#rows, 1, "one app")
+	eq(#rows[1].menu, 1, "no flows, no run entries")
+	eq(rows[1].menu[1], "Remove", "Remove only")
+	assert(
+		string.find(F.text(view(w).main), "show up as Run actions", 1, true),
+		"the no-flow hint shows"
+	)
+
+	-- A flow in the data dir becomes the row's first menu entry and hides the hint.
+	env.files["/data/apksim/flows/login.yaml"] = "flow"
+	rows = kind(view(w).main, "table").p.rows
+	eq(rows[1].menu[1], "Run login", "the flow is a menu entry")
+	eq(rows[1].menu[2], "Remove", "Remove stays last")
+	assert(
+		not string.find(F.text(view(w).main), "show up as Run actions", 1, true),
+		"the hint hides once a flow exists"
+	)
+
+	-- Picking it runs `apksim maestro` against this app's APK.
+	w.def.event(w.st, { ev = "action", id = "main.apps.atable", item = apk, act = "Run login" }, w.cx)
+	local ran = nil
+	for _, c in env.calls do
+		if c.argv[2] == "maestro" then
+			ran = c
+		end
+	end
+	assert(ran, "apksim maestro ran")
+	eq((ran :: any).argv[3], apk, "the app's APK")
+	eq((ran :: any).argv[4], "/data/apksim/flows/login.yaml", "the flow file")
+	local busy = kind(view(w).main, "table").p.rows[1].cells.act
+	assert(busy[1] and string.find(busy[1].t, "Running login.yaml", 1, true), "the row says what is running")
+end
+
 print("test_ui: ok")

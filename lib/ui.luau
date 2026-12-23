@@ -681,16 +681,26 @@ local function apksim_word(st: apksim.Status): (string, string)
 end
 
 local function app_rows(state: State): { any }
+	local flows = store.apksim_flows()
+	local run = store.apksim_flow_run()
 	local rows: { any } = {}
 	for _, app in store.apksim().apps do
+		-- Each flow is one menu entry; picking it runs `apksim maestro` against this app's APK.
+		local menu: { string } = {}
+		for _, f in flows do
+			table.insert(menu, "Run " .. string.gsub(util.basename(f), "%.ya?ml$", ""))
+		end
+		table.insert(menu, "Remove")
 		table.insert(rows, {
 			id = app.path,
-			menu = { "Remove" },
+			menu = menu,
 			title = app.path,
 			cells = {
 				name = { text = app.name, dot = if app.id then "success" else "muted" },
 				path = { span(util.tilde(util.dirname(app.path)), "muted") },
-				act = if app.id
+				act = if run and run.app == app.path
+					then { span("Running " .. util.basename(run.flow) .. "…", "muted") }
+					elseif app.id
 					then { button = { text = "Open", act = "apksim:open", icon = "play" } }
 					else { span("Starts with the server", "muted") },
 			},
@@ -771,6 +781,9 @@ local function apps_view(state: State): Node
 		} :: { any },
 		rows = app_rows(state),
 	}))
+	if #store.apksim_flows() == 0 then
+		table.insert(out, muted("Maestro flows (.yaml) in " .. util.tilde(store.apksim_flows_dir()) .. " show up as Run actions in each row's menu", "aflows"))
+	end
 	return N("col", { key = "apps", gap = "sm" }, out)
 end
 
@@ -1860,6 +1873,14 @@ local function on_event(state: State, ev: UiEvent)
 			open_app(state, ev.item)
 		elseif act == "apksim:remove" or act == "Remove" then
 			store.apksim_remove(cx, ev.item)
+		elseif util.starts(act, "Run ") then
+			local stem = string.sub(act, #"Run " + 1)
+			for _, f in store.apksim_flows() do
+				if string.gsub(util.basename(f), "%.ya?ml$", "") == stem then
+					store.apksim_flow(cx, ev.item, f)
+					break
+				end
+			end
 		end
 		return
 	end
