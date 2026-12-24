@@ -2215,6 +2215,17 @@ local function on_key(state: State, key: Key): boolean
 		end
 		return true
 	end
+	-- A file dropped on the middle of the block arrives as a paste of its path; an .apk opens
+	-- the picker the same way a drop on the block's edge does.
+	if key.name == "paste" and type(key.text) == "string" then
+		for _, line in util.lines(key.text) do
+			local path = util.expand(util.trim(line))
+			if util.ends(string.lower(path), ".apk") and util.exists(path) then
+				open_dropped_apk(state, path)
+				return true
+			end
+		end
+	end
 	if key.ctrl or key.meta or key.alt then
 		return false
 	end

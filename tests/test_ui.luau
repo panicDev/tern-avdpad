@@ -455,6 +455,19 @@ do
 	env.drain()
 	eq(w.st.picker, nil, "picker closes on add")
 	assert(string.find(env.files["/data/apksim/catalog.txt"], "sample.apk", 1, true), "dropped APK in the catalog")
+
+	-- A drop on the block's middle arrives as a paste of the path and opens the picker too.
+	local center = HOME .. "/Center/center.apk"
+	env.files[center] = "PK"
+	eq(key(w, "paste", { text = center }), true, "the middle-drop paste is handled")
+	eq(w.st.view, "apps", "the middle drop shows the apps view")
+	assert(w.st.picker ~= nil, "the middle drop opens the picker")
+	eq(w.st.picker.dir, HOME .. "/Center", "the middle drop starts in its folder")
+	eq(w.st.picker.sel, 1, "the middle-dropped file is selected")
+	key(w, "escape")
+	-- Any other paste is left to the block's normal handling.
+	eq(key(w, "paste", { text = "/tmp/notes.txt" }), false, "a non-APK paste is ignored")
+	eq(w.st.picker, nil, "no picker for a non-APK paste")
 end
 
 -- The catalog rows carry Remove; the running server's card opens its own page.
