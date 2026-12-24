@@ -1456,11 +1456,28 @@ end
 -- ---------------------------------------------------------------- apk picker
 
 local PICKER_TABLE = "layer.picker.atable"
+local APK_DIR_KEY = "apk_dir"
 
--- A directory lists without error; a file raises. There is no stat in `tern.fs`.
+-- A directory that exists lists without error; a file raises. There is no stat in `tern.fs`.
 local function is_dir(path: string): boolean
+	if not util.exists(path) then
+		return false
+	end
 	local ok = pcall(tern.fs.list, path)
 	return ok
+end
+
+-- The folder the picker was last in, when it still exists.
+local function remembered_apk_dir(): string?
+	local ok, dir = pcall(tern.kv.get, APK_DIR_KEY)
+	if ok and type(dir) == "string" and is_dir(dir) then
+		return dir
+	end
+	return nil
+end
+
+local function remember_apk_dir(dir: string)
+	pcall(tern.kv.set, APK_DIR_KEY, dir)
 end
 
 local function picker_count(p: Picker): number
@@ -1498,6 +1515,7 @@ local function picker_go(p: Picker, dir: string)
 	p.dir = dir
 	p.error = nil
 	picker_scan(p)
+	remember_apk_dir(dir)
 end
 
 -- Up from `dir`, stopping at the root.
@@ -1512,17 +1530,18 @@ local function picker_close(state: State)
 	state.picker = nil
 end
 
--- Starts where the focused pane is, else at home.
+-- Starts at the last-used folder, else where the focused pane is, else at home.
 local function open_picker(state: State, what: "install" | "apksim", target: string?)
-	local start = util.home()
+	local start = remembered_apk_dir()
 	local cwd = state.cx.cwd
-	if cwd and string.match(cwd, "^/") and util.exists(cwd) then
+	if start == nil and cwd and string.match(cwd, "^/") and is_dir(cwd) then
 		start = cwd
 	end
+	local dir: string = start or util.home()
 	state.sheet = nil
 	state.prompt = nil
 	state.confirm = nil
-	local p: Picker = { what = what, target = target, dir = start, dirs = {}, files = {}, sel = 0, error = nil }
+	local p: Picker = { what = what, target = target, dir = dir, dirs = {}, files = {}, sel = 0, error = nil }
 	picker_scan(p)
 	state.picker = p
 end
@@ -1533,6 +1552,7 @@ local function picker_choose(state: State, p: Picker, name: string)
 		picker_go(p, path)
 		return
 	end
+	remember_apk_dir(p.dir)
 	if p.what == "install" then
 		store.install(state.cx, p.target or "", path)
 		picker_close(state)

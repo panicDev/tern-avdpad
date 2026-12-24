@@ -394,12 +394,9 @@ do
 	key(w, "escape")
 	eq(w.st.picker, nil, "escape closes the picker")
 
+	-- The next open starts at the folder just browsed, so Enter takes the file already selected.
 	key(w, "a")
-	enter("app")
-	enter("build")
-	enter("outputs")
-	enter("apk")
-	enter("debug")
+	eq(w.st.picker.dir, apk_dir, "reopens at the remembered folder")
 	key(w, "enter")
 	env.drain()
 	eq(w.st.picker, nil, "picker closes on success")
@@ -429,6 +426,19 @@ do
 	env.drain()
 	assert(w.st.picker ~= nil, "picker stays open")
 	eq(w.st.picker.error, "That APK is already in the list", "refusal in the picker")
+	key(w, "escape")
+
+	-- The last folder used is remembered in the plugin state and preferred over the pane's folder.
+	eq(env.kv.apk_dir, apk_dir, "last folder kept in the plugin state")
+	w.cx.cwd = HOME
+	key(w, "a")
+	eq(w.st.picker.dir, apk_dir, "reopens at the remembered folder")
+	key(w, "escape")
+
+	-- A remembered folder that is gone falls back to the pane's folder.
+	env.kv.apk_dir = "/nowhere/moved"
+	key(w, "a")
+	eq(w.st.picker.dir, HOME, "falls back when the remembered folder is gone")
 	key(w, "escape")
 end
 

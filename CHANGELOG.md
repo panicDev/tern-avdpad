@@ -10,6 +10,8 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A folder browser in the console for choosing APKs, replacing the typed-path prompts for `Add APK…` in
   the Apps view and `Install APK…` on a running device. It lists folders and `.apk` files, and is driven
   with the arrow keys, Enter, left/Backspace to go up, and Escape to cancel.
+- The APK picker remembers the last folder used in the plugin state and starts there again while it
+  still exists.
 - An `In browser` button in the Apps view that opens the apksim catalog in the machine's own browser,
   where the page's `Upload APK…` button gets a native file picker.
 
