@@ -440,6 +440,21 @@ do
 	key(w, "a")
 	eq(w.st.picker.dir, HOME, "falls back when the remembered folder is gone")
 	key(w, "escape")
+
+	-- An .apk dropped on the block opens the picker with that file selected; Enter adds it.
+	local dropped = HOME .. "/Drops/sample.apk"
+	env.files[dropped] = "PK"
+	w.cx.cwd = HOME
+	require("../lib/store").apk_drop(dropped)
+	view(w)
+	eq(w.st.view, "apps", "a dropped APK shows the apps view")
+	assert(w.st.picker ~= nil, "the drop opens the picker")
+	eq(w.st.picker.dir, HOME .. "/Drops", "the drop starts in its folder")
+	eq(w.st.picker.sel, 1, "the dropped file is selected")
+	key(w, "enter")
+	env.drain()
+	eq(w.st.picker, nil, "picker closes on add")
+	assert(string.find(env.files["/data/apksim/catalog.txt"], "sample.apk", 1, true), "dropped APK in the catalog")
 end
 
 -- The catalog rows carry Remove; the running server's card opens its own page.

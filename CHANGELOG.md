@@ -12,6 +12,8 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with the arrow keys, Enter, left/Backspace to go up, and Escape to cancel.
 - The APK picker remembers the last folder used in the plugin state and starts there again while it
   still exists.
+- Dropping an `.apk` file on a block opens the console on the Apps view with the APK picker already
+  on that file, so Enter adds it to the apksim catalog.
 - An `In browser` button in the Apps view that opens the apksim catalog in the machine's own browser,
   where the page's `Upload APK…` button gets a native file picker.
 

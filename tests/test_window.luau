@@ -245,4 +245,21 @@ do
 	assert(t and t.level == "error" and t.text == "Emulator not ready", "no host reported")
 end
 
+-- ---------------------------------------------------------------- APK dropped on a block
+
+do
+	local w = setup(true)
+	local env = w.env
+	local store = require("../lib/store")
+	local apk = HOME .. "/Downloads/app.apk"
+	env.files[apk] = "PK"
+	local other = env.open_route({ path = HOME .. "/notes.txt", host = "local", how = "default", origin = "drop" }, w.win.cx)
+	eq(other, nil, "other drops stay Tern's")
+	local decision: any = env.open_route({ path = apk, host = "local", how = "default", origin = "drop" }, w.win.cx)
+	eq(decision and decision.handled, true, "an APK drop is handled")
+	eq(#w.win.blocks, 1, "the console opens for it")
+	env.advance(10)
+	eq(store.take_apk_drop(), apk, "the drop reaches the console")
+end
+
 print("window ok")

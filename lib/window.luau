@@ -13,6 +13,8 @@
 
 local M = {}
 
+local util = require("./util")
+
 local KIND = "tern-avdpad.console"
 -- How long to wait for the host's listing, and for a device to boot.
 local LIST_WAIT_MS = 30 * 1000
@@ -34,14 +36,23 @@ type Live = {
 	bridge_error: string?,
 }
 
+-- The console block open in this session, if any.
+local function console_pane(cx: WindowCx): number?
+	for _, p in cx.session:panes() do
+		if p.block == KIND then
+			return p.pane
+		end
+	end
+	return nil
+end
+
 -- Focuses the console if one is open in this session, else opens one in a split to the right of
 -- the focused pane.
 local function open_console(cx: WindowCx)
-	for _, p in cx.session:panes() do
-		if p.block == KIND then
-			cx.layout:focus(p.pane)
-			return
-		end
+	local pane = console_pane(cx)
+	if pane then
+		cx.layout:focus(pane)
+		return
 	end
 	if cx:new_block(KIND, {}, "beside") == nil then
 		cx:toast("error", "Emulator not ready", "The host has not loaded the tern-avdpad plugin")
@@ -301,6 +312,16 @@ function M.register()
 			return nil
 		end
 		show_screen(cx, req.url, req.pane)
+		return { handled = true }
+	end)
+
+	-- An .apk dropped on a block: hand it to the console, which opens the APK picker on it.
+	tern.route.open(function(req: OpenRequest, cx: WindowCx): RouteDecision?
+		if req.origin ~= "drop" or not util.ends(string.lower(req.path), ".apk") then
+			return nil
+		end
+		open_console(cx)
+		cx.hosts:send(nil, { op = "apk_drop", path = req.path }, { timeout_ms = 5000 }):next(function() end)
 		return { handled = true }
 	end)
 end

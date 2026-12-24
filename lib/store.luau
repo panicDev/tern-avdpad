@@ -102,6 +102,8 @@ local S = {
 	flush = nil :: TimerHandle?,
 	refreshed_at = nil :: number?,
 	settings = nil :: Settings?,
+	-- An .apk dropped on Tern, waiting for an open console block to pick it up.
+	apk_drop = nil :: string?,
 	started = false,
 	-- Window channel: asks not answered yet, polling kept on until `hold_until`.
 	waiters = {} :: { Waiter },
@@ -193,6 +195,18 @@ function M.changed()
 			flush_now()
 		end)
 	end
+end
+
+-- An .apk dropped on a block: the window half hands it here, and an open console takes it.
+function M.apk_drop(path: string)
+	S.apk_drop = path
+	M.changed()
+end
+
+function M.take_apk_drop(): string?
+	local path = S.apk_drop
+	S.apk_drop = nil
+	return path
 end
 
 local function pane_alive(pane: number): boolean
@@ -775,6 +789,10 @@ function M.message(ev: HostMessage)
 			ev:reply(M.apksim_listing())
 			return
 		end
+	elseif op == "apk_drop" and type(data.path) == "string" then
+		M.apk_drop(data.path)
+		ev:reply(true)
+		return
 	else
 		-- A window half of another version of this plugin.
 		ev:reply(failure("Emulator plugin versions differ", "Update the tern-avdpad plugin on this machine and the remote host to the same version"))

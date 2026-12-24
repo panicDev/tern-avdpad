@@ -628,6 +628,9 @@ function F.new(opts: { [string]: any }?)
 			link = function(fn: any)
 				env.link_route = fn
 			end,
+			open = function(fn: any)
+				env.open_route = fn
+			end,
 		},
 		css = function(name: string, src: string)
 			env.css[name] = src

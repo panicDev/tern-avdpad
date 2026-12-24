@@ -1530,12 +1530,19 @@ local function picker_close(state: State)
 	state.picker = nil
 end
 
--- Starts at the last-used folder, else where the focused pane is, else at home.
-local function open_picker(state: State, what: "install" | "apksim", target: string?)
+-- Starts at the last-used folder, else where the focused pane is, else at home. A `path` (an
+-- .apk that was dropped on the block) starts in its folder with that file selected.
+local function open_picker(state: State, what: "install" | "apksim", target: string?, path: string?)
 	local start = remembered_apk_dir()
-	local cwd = state.cx.cwd
-	if start == nil and cwd and string.match(cwd, "^/") and is_dir(cwd) then
-		start = cwd
+	local drop = if path and util.ends(string.lower(path), ".apk") and util.exists(path) then path else nil
+	if drop then
+		start = util.dirname(drop)
+	end
+	if start == nil then
+		local cwd = state.cx.cwd
+		if cwd and string.match(cwd, "^/") and is_dir(cwd) then
+			start = cwd
+		end
 	end
 	local dir: string = start or util.home()
 	state.sheet = nil
@@ -1543,7 +1550,21 @@ local function open_picker(state: State, what: "install" | "apksim", target: str
 	state.confirm = nil
 	local p: Picker = { what = what, target = target, dir = dir, dirs = {}, files = {}, sel = 0, error = nil }
 	picker_scan(p)
+	if drop then
+		local name = util.basename(drop)
+		for i = 1, picker_count(p) do
+			if picker_name(p, i) == name then
+				p.sel = i
+			end
+		end
+	end
 	state.picker = p
+end
+
+-- An .apk dropped on the block opens the catalog picker on that file, as if browsed to in it.
+local function open_dropped_apk(state: State, path: string)
+	state.view = "apps"
+	open_picker(state, "apksim", nil, path)
 end
 
 local function picker_choose(state: State, p: Picker, name: string)
@@ -2330,6 +2351,10 @@ local def: BlockDef<State> = {
 	end,
 	view = function(state: State, cx: BlockCx): BlockView
 		state.cx = cx
+		local dropped = store.take_apk_drop()
+		if dropped then
+			open_dropped_apk(state, dropped)
+		end
 		return { main = main_view(state), dock = dock(state), layer = layer(state) }
 	end,
 	title = function(_state: State): string?
