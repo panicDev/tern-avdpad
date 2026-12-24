@@ -45,11 +45,24 @@ type AndroidSheet = {
 
 type Sheet = AndroidSheet
 
--- A one-line question: rename, install an app, open a link, choose a folder.
+-- A one-line question: rename, open a link, choose a folder.
 type Prompt = {
-	what: "rename" | "install" | "url" | "sdk" | "avd_home" | "shots" | "apk",
+	what: "rename" | "url" | "sdk" | "avd_home" | "shots",
 	target: string?,
 	input: Field,
+	error: string?,
+}
+
+-- Choosing an .apk on this host: Tern's block API has no native file dialog, so the picker is a
+-- folder browser over `tern.fs.list`. It serves both `Install APK…` (a running device) and
+-- `Add APK…` (apksim's catalog).
+type Picker = {
+	what: "install" | "apksim",
+	target: string?,
+	dir: string,
+	dirs: { string },
+	files: { string },
+	sel: number,
 	error: string?,
 }
 
@@ -68,6 +81,7 @@ export type State = {
 	app_sel: string?,
 	sheet: Sheet?,
 	prompt: Prompt?,
+	picker: Picker?,
 	confirm: Confirm?,
 }
 
@@ -757,6 +771,12 @@ local function apps_view(state: State): Node
 				span("   run in a plain JVM by apksim, no virtual device needed", "muted"),
 			}, "about"),
 			btn("Open catalog", "apksim:catalog", { key = "catalog", icon = "dock-right", size = "sm" }),
+			btn("In browser", "apksim:browser", {
+				key = "browser",
+				icon = "link",
+				size = "sm",
+				title = "The catalog in your own browser, where Upload APK… opens a file picker",
+			}),
 		}),
 		apksim_card(state),
 	}
@@ -1158,6 +1178,7 @@ end
 
 local function open_sheet(state: State)
 	state.prompt = nil
+	state.picker = nil
 	state.confirm = nil
 	store.load_profiles()
 	store.load_images(false)
@@ -1365,14 +1386,6 @@ end
 
 local PROMPTS: { [string]: { head: string, label: string, hint: string, placeholder: string, submit: string, icon: string } } = {
 	rename = { head = "Rename", label = "New name", hint = "Changes the display name only", placeholder = "Name", submit = "Rename", icon = "pen" },
-	install = {
-		head = "Install an app",
-		label = "File path",
-		hint = "An .apk file (supports ~ and paths relative to the current folder)",
-		placeholder = "~/project/app/build/outputs/apk/debug/app-debug.apk",
-		submit = "Install",
-		icon = "download",
-	},
 	url = { head = "Open a link on the device", label = "Link", hint = "A web address or an app's deep link", placeholder = "https://example.com", submit = "Open", icon = "link" },
 	sdk = {
 		head = "Android SDK location",
@@ -1391,23 +1404,16 @@ local PROMPTS: { [string]: { head: string, label: string, hint: string, placehol
 		icon = "folder",
 	},
 	shots = { head = "Screenshot folder", label = "Folder", hint = "Device screenshots are saved here as PNG", placeholder = "~/Desktop", submit = "Save", icon = "folder" },
-	apk = {
-		head = "Add an APK to apksim",
-		label = "File path",
-		hint = "An .apk file (supports ~ and paths relative to the current folder); it is copied into the plugin's catalog",
-		placeholder = "~/project/app/build/outputs/apk/debug/app-debug.apk",
-		submit = "Add",
-		icon = "box",
-	},
 }
 
 local function open_prompt(
 	state: State,
-	what: "rename" | "install" | "url" | "sdk" | "avd_home" | "shots" | "apk",
+	what: "rename" | "url" | "sdk" | "avd_home" | "shots",
 	target: string?,
 	initial: string
 )
 	state.sheet = nil
+	state.picker = nil
 	state.confirm = nil
 	state.prompt = { what = what, target = target, input = new_field(initial), error = nil }
 	frame_focus(state.cx, PROMPT_ID)
@@ -1447,6 +1453,160 @@ local function prompt_view(p: Prompt): Node
 	})
 end
 
+-- ---------------------------------------------------------------- apk picker
+
+local PICKER_TABLE = "layer.picker.atable"
+
+-- A directory lists without error; a file raises. There is no stat in `tern.fs`.
+local function is_dir(path: string): boolean
+	local ok = pcall(tern.fs.list, path)
+	return ok
+end
+
+local function picker_count(p: Picker): number
+	return #p.dirs + #p.files
+end
+
+-- Row `i`, folders first.
+local function picker_name(p: Picker, i: number): string?
+	if i <= #p.dirs then
+		return p.dirs[i]
+	elseif i <= picker_count(p) then
+		return p.files[i - #p.dirs]
+	end
+	return nil
+end
+
+-- Reads `p.dir`: its folders and .apk files, with the first file selected when there is one.
+local function picker_scan(p: Picker)
+	p.dirs = {}
+	p.files = {}
+	for _, name in util.list(p.dir) do
+		local path = util.join(p.dir, name)
+		if is_dir(path) then
+			table.insert(p.dirs, name)
+		elseif util.ends(string.lower(name), ".apk") then
+			table.insert(p.files, name)
+		end
+	end
+	table.sort(p.dirs)
+	table.sort(p.files)
+	p.sel = if #p.files > 0 then #p.dirs + 1 elseif #p.dirs > 0 then 1 else 0
+end
+
+local function picker_go(p: Picker, dir: string)
+	p.dir = dir
+	p.error = nil
+	picker_scan(p)
+end
+
+-- Up from `dir`, stopping at the root.
+local function picker_up(p: Picker)
+	local parent = util.dirname(p.dir)
+	if p.dir ~= "/" and parent ~= p.dir then
+		picker_go(p, parent)
+	end
+end
+
+local function picker_close(state: State)
+	state.picker = nil
+end
+
+-- Starts where the focused pane is, else at home.
+local function open_picker(state: State, what: "install" | "apksim", target: string?)
+	local start = util.home()
+	local cwd = state.cx.cwd
+	if cwd and string.match(cwd, "^/") and util.exists(cwd) then
+		start = cwd
+	end
+	state.sheet = nil
+	state.prompt = nil
+	state.confirm = nil
+	local p: Picker = { what = what, target = target, dir = start, dirs = {}, files = {}, sel = 0, error = nil }
+	picker_scan(p)
+	state.picker = p
+end
+
+local function picker_choose(state: State, p: Picker, name: string)
+	local path = util.join(p.dir, name)
+	if is_dir(path) then
+		picker_go(p, path)
+		return
+	end
+	if p.what == "install" then
+		store.install(state.cx, p.target or "", path)
+		picker_close(state)
+		return
+	end
+	local added, why = store.apksim_add(state.cx, path)
+	if not added then
+		p.error = why or "Could not add the APK"
+		return
+	end
+	picker_close(state)
+end
+
+local function picker_enter(state: State, i: number)
+	local p = state.picker
+	if p == nil then
+		return
+	end
+	local name = picker_name(p, i)
+	if name then
+		picker_choose(state, p, name)
+	end
+end
+
+local function picker_view(state: State, p: Picker): Node
+	local rows: { any } = {}
+	for _, name in p.dirs do
+		table.insert(rows, { id = name, cells = { name = { text = name .. "/", icon = "folder", tone = "muted" } } })
+	end
+	for _, name in p.files do
+		table.insert(rows, { id = name, cells = { name = { text = name, icon = "box" } } })
+	end
+	local children: { Node } = {
+		N("row", { key = "bar", align = "center", gap = "sm" }, {
+			btn("Up", "picker:up", { key = "up", size = "sm", icon = "arrow-up", disabled = p.dir == "/" }),
+			text({ span(util.tilde(p.dir), "muted") }, "where"),
+		}),
+	}
+	if #rows == 0 then
+		table.insert(children, N("empty", {
+			key = "none",
+			variant = "inline",
+			icon = "box",
+			title = "No APKs in this folder",
+			text = "Open a folder that has an .apk in it",
+		}))
+	else
+		table.insert(children, N("table", {
+			key = "atable",
+			selectable = true,
+			selected = picker_name(p, p.sel),
+			cols = { { id = "name", head = "File", grow = 1 } } :: { any },
+			rows = rows,
+		}))
+	end
+	if p.error then
+		table.insert(children, text({ span(p.error, "error") }, "error"))
+	end
+	table.insert(children, N("row", { key = "foot", justify = "end", gap = "sm" }, {
+		btn("Cancel", "picker:cancel", { key = "cancel", variant = "quiet", keys = { "esc" } }),
+	}))
+	local d = store.device(p.target)
+	return N("overlay", {
+		key = "picker",
+		icon = if p.what == "install" then "download" else "box",
+		head = if p.what == "install" then "Install an APK" else "Add an APK to apksim",
+		meta = if d then d.name else nil,
+		modal = true,
+		size = "md",
+		foot = "layer.picker.foot",
+		actions = { outside = "picker:cancel" },
+	}, children)
+end
+
 local function layer(state: State): Node?
 	local sh = state.sheet
 	if sh then
@@ -1455,6 +1615,9 @@ local function layer(state: State): Node?
 	end
 	if state.prompt then
 		return N("col", {}, { prompt_view(state.prompt) })
+	end
+	if state.picker then
+		return N("col", {}, { picker_view(state, state.picker) })
 	end
 	return nil
 end
@@ -1507,20 +1670,6 @@ local function submit_prompt(state: State)
 			return
 		end
 		store.rename(cx, p.target or "", value)
-	elseif p.what == "install" then
-		if value == "" then
-			p.error = "Enter a file path"
-			return
-		end
-		local path = util.expand(value)
-		if not string.match(path, "^/") and cx.cwd then
-			path = util.join(cx.cwd, path)
-		end
-		if not util.exists(path) then
-			p.error = "Cannot find " .. util.tilde(path)
-			return
-		end
-		store.install(cx, p.target or "", path)
 	elseif p.what == "url" then
 		if value == "" then
 			p.error = "Enter a link"
@@ -1539,20 +1688,6 @@ local function submit_prompt(state: State)
 			return
 		end
 		store.set_setting("avd_home", if value == "" then nil else util.expand(value))
-	elseif p.what == "apk" then
-		if value == "" then
-			p.error = "Enter the path of an .apk"
-			return
-		end
-		local path = util.expand(value)
-		if not string.match(path, "^/") and cx.cwd then
-			path = util.join(cx.cwd, path)
-		end
-		local added, why = store.apksim_add(cx, path)
-		if not added then
-			p.error = why or "Could not add the APK"
-			return
-		end
 	elseif p.what == "shots" then
 		if value == "" then
 			p.error = "Enter a folder"
@@ -1662,7 +1797,7 @@ local function device_action(state: State, act: string, id: string?)
 		store.screenshot(cx, d.id)
 	elseif act == "install" then
 		if d.state == "on" then
-			open_prompt(state, "install", d.id, "")
+			open_picker(state, "install", d.id)
 		end
 	elseif act == "url" then
 		if d.state == "on" then
@@ -1698,9 +1833,9 @@ local function new_device(state: State)
 	open_sheet(state)
 end
 
--- An APK for the apksim catalog: its path, then the store copies it in when it is valid.
+-- An APK for the apksim catalog: picked here, then the store copies it in when it is valid.
 local function add_app(state: State)
-	open_prompt(state, "apk", nil, "")
+	open_picker(state, "apksim", nil)
 end
 
 local function move_app(state: State, step: number)
@@ -1741,6 +1876,8 @@ local function apksim_action(state: State, action: string)
 		store.apksim_restart(cx)
 	elseif action == "catalog" then
 		store.apksim_open(cx, nil)
+	elseif action == "browser" then
+		store.apksim_external(cx)
 	elseif action == "open" then
 		open_app(state, state.app_sel)
 	elseif action == "add" then
@@ -1769,6 +1906,30 @@ end
 local function on_event(state: State, ev: UiEvent)
 	local cx = state.cx
 	local act = ev.act
+	-- The picker: rows and its one button.
+	local pick = state.picker
+	if pick then
+		if ev.id == PICKER_TABLE and type(ev.item) == "string" then
+			if ev.ev == "select" then
+				for i = 1, picker_count(pick) do
+					if picker_name(pick, i) == ev.item then
+						pick.sel = i
+					end
+				end
+				return
+			elseif ev.ev == "activate" then
+				picker_choose(state, pick, ev.item)
+				return
+			end
+		end
+		if ev.ev == "action" and act == "picker:up" then
+			picker_up(pick)
+			return
+		elseif ev.ev == "action" and act == "picker:cancel" then
+			picker_close(state)
+			return
+		end
+	end
 	-- Sheets first: their selects and inputs.
 	local sh = state.sheet
 	if sh and ev.id and util.starts(ev.id, "layer.sheet") then
@@ -1951,6 +2112,29 @@ end
 
 local function on_key(state: State, key: Key): boolean
 	local cx = state.cx
+	-- Open picker: arrows move, Enter opens a folder or chooses the APK, left goes up.
+	local pick = state.picker
+	if pick then
+		local name = key.name
+		if name == "escape" then
+			picker_close(state)
+		elseif name == "enter" then
+			picker_enter(state, pick.sel)
+		elseif name == "up" or name == "k" then
+			if pick.sel > 1 then
+				pick.sel -= 1
+			end
+		elseif name == "down" or name == "j" then
+			if pick.sel < picker_count(pick) then
+				pick.sel += 1
+			end
+		elseif name == "left" or name == "h" or name == "backspace" then
+			picker_up(pick)
+		else
+			return false
+		end
+		return true
+	end
 	-- Open sheet: typing edits the name; Enter submits; Escape closes.
 	local sh = state.sheet
 	if sh then

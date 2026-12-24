@@ -1032,6 +1032,26 @@ function M.apksim_remove(cx: BlockCx?, path: string)
 	M.changed()
 end
 
+-- Opens the catalog in the machine's own browser: the one place the page's Upload APK file
+-- picker appears, since Tern's embedded browser shows no file chooser.
+function M.apksim_external(cx: BlockCx?)
+	local target = cx or S.last_cx
+	local url = apksim.url(nil)
+	if url == nil then
+		M.toast(target, "info", "apksim is not serving yet", "Start it, then the catalog opens in your browser")
+		return
+	end
+	local argv = if tern.runtime.os == "macos"
+		then { "open", url }
+		elseif tern.runtime.os == "windows" then { "cmd", "/c", "start", "", url }
+		else { "xdg-open", url }
+	util.run(argv, nil, function(r: util.Result)
+		if r.status ~= 0 then
+			M.toast(target, "error", "Could not open your browser", util.failure(r, "the browser"))
+		end
+	end)
+end
+
 -- Opens an app's page (the catalog's when `id` is nil) in Tern's browser: starts the server
 -- when it is off, waiting for it to serve.
 function M.apksim_open(cx: BlockCx?, id: string?)

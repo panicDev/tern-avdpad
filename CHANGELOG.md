@@ -5,6 +5,18 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A folder browser in the console for choosing APKs, replacing the typed-path prompts for `Add APK…` in
+  the Apps view and `Install APK…` on a running device. It lists folders and `.apk` files, and is driven
+  with the arrow keys, Enter, left/Backspace to go up, and Escape to cancel.
+- An `In browser` button in the Apps view that opens the apksim catalog in the machine's own browser,
+  where the page's `Upload APK…` button gets a native file picker.
+
+### Changed
+
+- The console no longer asks for an APK path as text.
+
 ## [0.2.0] - 2026-12-21
 
 First public release as `tern-avdpad`.

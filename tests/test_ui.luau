@@ -262,6 +262,25 @@ do
 	eq(#w.cx.opened, 1, "opened beside")
 	assert(string.find(w.cx.opened[1], "^http://127%.0%.0%.1:5000/%x+/screen/android%%3APixel_8_API_35$"), "page url " .. w.cx.opened[1])
 
+	-- `i` opens the APK picker on this device; the chosen file goes to adb install.
+	local apk = HOME .. "/Downloads/app.apk"
+	env.files[apk] = "PK"
+	w.cx.cwd = HOME .. "/Downloads"
+	key(w, "i")
+	assert(w.st.picker and w.st.picker.what == "install", "install picker opens")
+	eq(w.st.picker.target, "android:" .. AVD, "the picker belongs to the device")
+	eq(w.st.picker.dir, HOME .. "/Downloads", "the picker starts in the pane's folder")
+	local po = kind(view(w).layer, "overlay")
+	assert(po and po.p.head == "Install an APK", "picker titled for installing")
+	eq(po.p.meta, "Pixel 8 API 35", "picker names the device")
+	-- Enter chooses the only .apk, already selected.
+	key(w, "enter")
+	env.drain()
+	eq(w.st.picker, nil, "picker closes after choosing")
+	assert(call_with(env, function(argv)
+		return argv[1] == ADB and has(argv, "install") and has(argv, apk)
+	end), "adb install runs")
+
 	-- s stops it through adb.
 	key(w, "s")
 	env.drain()
@@ -342,15 +361,48 @@ do
 	-- No runtime on this machine: the card says so instead of offering a start it cannot do.
 	assert(string.find(kv_text(v.main), "no Docker or Podman", 1, true), "missing runtime explained")
 
-	-- `a` opens the path prompt; a submit that names a real .apk lands in the catalog.
-	key(w, "a")
-	assert(w.st.prompt and w.st.prompt.what == "apk", "path prompt opens")
-	local apk = HOME .. "/app/build/outputs/apk/debug/app-debug.apk"
+	-- `a` opens the APK picker; folders navigate and an .apk lands in the catalog.
+	local apk_dir = HOME .. "/app/build/outputs/apk/debug"
+	local apk = apk_dir .. "/app-debug.apk"
 	env.files[apk] = "PK"
-	w.def.event(w.st, { ev = "edit", id = "layer.prompt.value.input", from = 0, to = 0, text = apk, cursor = #apk, len = 0 }, w.cx)
-	w.def.event(w.st, { ev = "action", act = "prompt_submit" }, w.cx)
+	key(w, "a")
+	assert(w.st.picker and w.st.picker.what == "apksim", "picker opens for the catalog")
+	eq(w.st.picker.dir, HOME, "starts at home without a pane folder")
+	local pv = view(w)
+	local po = kind(pv.layer, "overlay")
+	assert(po and po.p.head == "Add an APK to apksim", "picker titled for the catalog")
+	local ptbl = kind(pv.layer, "table")
+	assert(ptbl, "folder table")
+	local names = {}
+	for _, row in ptbl.p.rows do
+		table.insert(names, row.cells.name.text)
+	end
+	assert(table.find(names, "app/"), "folders listed with a trailing slash")
+
+	-- Only folders show until one holds the APK; Enter on a folder descends.
+	local function enter(name: string)
+		w.def.event(w.st, { ev = "activate", id = "layer.picker.atable", item = name }, w.cx)
+	end
+	enter("app")
+	eq(w.st.picker.dir, HOME .. "/app", "descended")
+	enter("build")
+	enter("outputs")
+	enter("apk")
+	enter("debug")
+	eq(w.st.picker.dir, apk_dir, "in the APK's folder")
+	-- The one .apk is selected; Escape leaves the picker without a change.
+	key(w, "escape")
+	eq(w.st.picker, nil, "escape closes the picker")
+
+	key(w, "a")
+	enter("app")
+	enter("build")
+	enter("outputs")
+	enter("apk")
+	enter("debug")
+	key(w, "enter")
 	env.drain()
-	eq(w.st.prompt, nil, "prompt closes on success")
+	eq(w.st.picker, nil, "picker closes on success")
 	eq(env.files["/data/apksim/catalog.txt"], apk .. "\n", "catalog written")
 
 	v = view(w)
@@ -369,13 +421,14 @@ do
 	eq(t.text, "That app is not served yet", "unserved app explained")
 	eq(#w.cx.opened, 0, "nothing opened")
 
-	-- A submit that names a missing file keeps the prompt open with the reason.
+	-- The same APK again keeps the picker open with the reason.
+	w.cx.cwd = apk_dir
 	key(w, "a")
-	local missing = "/nowhere/gone.apk"
-	w.def.event(w.st, { ev = "edit", id = "layer.prompt.value.input", from = 0, to = 0, text = missing, cursor = #missing, len = 0 }, w.cx)
-	w.def.event(w.st, { ev = "action", act = "prompt_submit" }, w.cx)
-	assert(w.st.prompt ~= nil, "prompt stays open")
-	eq(w.st.prompt.error, "Cannot find " .. missing, "refusal in the prompt")
+	eq(w.st.picker.dir, apk_dir, "reopens in the pane's folder")
+	key(w, "enter")
+	env.drain()
+	assert(w.st.picker ~= nil, "picker stays open")
+	eq(w.st.picker.error, "That APK is already in the list", "refusal in the picker")
 	key(w, "escape")
 end
 
@@ -434,6 +487,17 @@ do
 	assert(find(v.main, function(x)
 		return x.k == "button" and x.p.actions and x.p.actions.click == "apksim:catalog"
 	end), "the server's own page offered while running")
+
+	-- The same page also opens in the machine's own browser, where Upload APK… gets a file picker.
+	assert(find(v.main, function(x)
+		return x.k == "button" and x.p.actions and x.p.actions.click == "apksim:browser"
+	end), "own-browser button offered while running")
+	w.def.event(w.st, { ev = "action", act = "apksim:browser" }, w.cx)
+	env.drain()
+	local opener = call_with(env, function(argv)
+		return argv[1] == "open" and type(argv[2]) == "string" and string.find(argv[2], "^http://127%.0%.0%.1:49153/%?token=") ~= nil
+	end)
+	assert(opener, "the catalog opened in the system browser")
 
 	-- Activating the row opens the app's page in the block's browser.
 	w.def.event(w.st, { ev = "activate", id = "main.apps.atable", item = apk }, w.cx)
